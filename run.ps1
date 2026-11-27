@@ -1,21 +1,16 @@
-# DMT: the window (Python: numpy, Pillow, customtkinter in .\venv). Save renders with Main.jl when Julia is installed.
-$ErrorActionPreference = "Stop"
-Set-Location $PSScriptRoot
-$Py = "venv\Scripts\python.exe"
-if (-not (Test-Path $Py)) {
-    Write-Host "Setting up, once..."
-    if (Get-Command py -ErrorAction SilentlyContinue) { py -3 -m venv venv } else { python -m venv venv }
+# DMT: the Julia set explorer, all in Julia (GLMakie). Sets up its packages the first time.
+Set-Location -LiteralPath $PSScriptRoot
+$jl = (Get-Command julia -ErrorAction SilentlyContinue).Source
+if (-not $jl) {
+    $jl = Get-ChildItem "$env:LOCALAPPDATA\Programs\Julia-*\bin\julia.exe" -ErrorAction SilentlyContinue |
+          Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName
 }
-$stamp = "venv\requirements.installed"
-if (-not (Test-Path $stamp) -or (Get-FileHash requirements.txt).Hash -ne (Get-FileHash $stamp).Hash) {
-    & $Py -m pip install -r requirements.txt
-    Copy-Item requirements.txt $stamp -Force
+if (-not $jl -and (Test-Path "$env:USERPROFILE\.juliaup\bin\julia.exe")) { $jl = "$env:USERPROFILE\.juliaup\bin\julia.exe" }
+if (-not $jl) { Write-Host "DMT needs Julia 1.9 or newer: https://julialang.org/downloads/"; exit 1 }
+if (-not (Test-Path ".instantiated")) {
+    Write-Host "Setting up DMT's Julia packages, once. GLMakie takes a few minutes the first time..."
+    & $jl --project=. -e "using Pkg; Pkg.instantiate(); Pkg.precompile()"
+    if ($LASTEXITCODE -ne 0) { Write-Host "Setup failed."; exit 1 }
+    "done" | Out-File ".instantiated"
 }
-$Jl = (Get-Command julia -ErrorAction SilentlyContinue).Source
-if (-not $Jl) { $Jl = Get-ChildItem "$env:LOCALAPPDATA\Programs\Julia-*\bin\julia.exe" -ErrorAction SilentlyContinue | Select-Object -Last 1 -ExpandProperty FullName }
-if ($Jl -and -not (Test-Path "venv\julia.instantiated")) {
-    Write-Host "Getting Main.jl's Julia packages, once..."
-    & $Jl --project=. -e "using Pkg; Pkg.instantiate()"
-    if ($LASTEXITCODE -eq 0) { Set-Content "venv\julia.instantiated" "done" }
-}
-& $Py dmt.py @args
+& $jl --project=. -t auto dmt.jl @args

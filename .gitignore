@@ -26,3 +26,6 @@ venv/
 __pycache__/
 *.pyc
 julia.png
+
+# set up once by run.bat / run.ps1 / run.sh
+.instantiated
